@@ -47,13 +47,48 @@ locals {
 resource "azuread_application" "resource_app" {
   for_each = local.resource_apps
 
-  display_name     = each.value.display_name
-  sign_in_audience = each.value.sign_in_audience
-  identifier_uris  = each.value.identifier_uris
+  display_name            = each.value.display_name
+  sign_in_audience        = each.value.sign_in_audience
+  identifier_uris         = each.value.identifier_uris
+  group_membership_claims = each.value.group_membership_claims
+
+  dynamic "optional_claims" {
+    for_each = each.value.optional_claims != null ? [each.value.optional_claims] : []
+    content {
+      dynamic "access_token" {
+        for_each = optional_claims.value.access_token
+        content {
+          name                  = access_token.value.name
+          source                = access_token.value.source
+          essential             = access_token.value.essential
+          additional_properties = access_token.value.additional_properties
+        }
+      }
+      dynamic "id_token" {
+        for_each = optional_claims.value.id_token
+        content {
+          name                  = id_token.value.name
+          source                = id_token.value.source
+          essential             = id_token.value.essential
+          additional_properties = id_token.value.additional_properties
+        }
+      }
+      dynamic "saml2_token" {
+        for_each = optional_claims.value.saml2_token
+        content {
+          name                  = saml2_token.value.name
+          source                = saml2_token.value.source
+          essential             = saml2_token.value.essential
+          additional_properties = saml2_token.value.additional_properties
+        }
+      }
+    }
+  }
 
   dynamic "api" {
-    for_each = length(each.value.oauth2_permission_scopes) > 0 ? [1] : []
+    for_each = length(each.value.oauth2_permission_scopes) > 0 || each.value.requested_access_token_version != null ? [1] : []
     content {
+      requested_access_token_version = each.value.requested_access_token_version
       dynamic "oauth2_permission_scope" {
         for_each = { for s in each.value.oauth2_permission_scopes : s.value => s }
         content {
@@ -108,8 +143,50 @@ resource "azuread_application" "resource_app" {
 resource "azuread_application" "client_app" {
   for_each = local.client_apps
 
-  display_name     = each.value.display_name
-  sign_in_audience = each.value.sign_in_audience
+  display_name            = each.value.display_name
+  sign_in_audience        = each.value.sign_in_audience
+  group_membership_claims = each.value.group_membership_claims
+
+  # api block only to carry requested_access_token_version (portal-created apps default to 2).
+  dynamic "api" {
+    for_each = each.value.requested_access_token_version != null ? [1] : []
+    content {
+      requested_access_token_version = each.value.requested_access_token_version
+    }
+  }
+
+  dynamic "optional_claims" {
+    for_each = each.value.optional_claims != null ? [each.value.optional_claims] : []
+    content {
+      dynamic "access_token" {
+        for_each = optional_claims.value.access_token
+        content {
+          name                  = access_token.value.name
+          source                = access_token.value.source
+          essential             = access_token.value.essential
+          additional_properties = access_token.value.additional_properties
+        }
+      }
+      dynamic "id_token" {
+        for_each = optional_claims.value.id_token
+        content {
+          name                  = id_token.value.name
+          source                = id_token.value.source
+          essential             = id_token.value.essential
+          additional_properties = id_token.value.additional_properties
+        }
+      }
+      dynamic "saml2_token" {
+        for_each = optional_claims.value.saml2_token
+        content {
+          name                  = saml2_token.value.name
+          source                = saml2_token.value.source
+          essential             = saml2_token.value.essential
+          additional_properties = saml2_token.value.additional_properties
+        }
+      }
+    }
+  }
 
   dynamic "web" {
     for_each = length(each.value.web_redirect_uris) > 0 ? [1] : []

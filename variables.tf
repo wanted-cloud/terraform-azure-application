@@ -44,6 +44,18 @@ variable "applications" {
     public_client_redirect_uris = optional(list(string), [])
     spa_redirect_uris           = optional(list(string), [])
 
+    # api.requested_access_token_version (Azure portal-created apps default to 2; provider default is 1).
+    requested_access_token_version = optional(number)
+
+    # Group claims for RBAC-in-token (e.g. Grafana/Argo/NetBox SSO): emits group_membership_claims +
+    # matching optional_claims. Model exactly what the live app has so the import plan is empty.
+    group_membership_claims = optional(list(string))
+    optional_claims = optional(object({
+      access_token = optional(list(object({ name = string, source = optional(string), essential = optional(bool, false), additional_properties = optional(list(string), []) })), [])
+      id_token     = optional(list(object({ name = string, source = optional(string), essential = optional(bool, false), additional_properties = optional(list(string), []) })), [])
+      saml2_token  = optional(list(object({ name = string, source = optional(string), essential = optional(bool, false), additional_properties = optional(list(string), []) })), [])
+    }))
+
     # Permissions THIS app needs on another resource app. INTERNAL (greenfield-safe): resource_app_key
     # names another entry, resolved to its computed client_id + pinned scope/role ids by value. EXTERNAL:
     # resource_app_id literal (e.g. Microsoft Graph) + raw access ids.

@@ -18,8 +18,11 @@
 locals {
   apps = { for a in var.applications : a.key => a }
 
+  # An app is a RESOURCE app if it exposes an API (scopes/roles); otherwise it's a CLIENT app (the
+  # complement) — so every app renders exactly once, including "bare" apps that only declare
+  # required_resource_access (e.g. an MCP client with no redirect yet).
   resource_apps = { for k, a in local.apps : k => a if length(a.oauth2_permission_scopes) > 0 || length(a.app_roles) > 0 }
-  client_apps   = { for k, a in local.apps : k => a if length(a.web_redirect_uris) > 0 || length(a.public_client_redirect_uris) > 0 || length(a.spa_redirect_uris) > 0 }
+  client_apps   = { for k, a in local.apps : k => a if !(length(a.oauth2_permission_scopes) > 0 || length(a.app_roles) > 0) }
 
   # Pinned scope/app-role ids by "appKey:value" (pure vars → no resource dependency, no cycle).
   scope_id_by_app_value   = merge([for k, a in local.apps : { for s in a.oauth2_permission_scopes : "${k}:${s.value}" => s.id }]...)

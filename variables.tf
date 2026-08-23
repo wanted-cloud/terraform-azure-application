@@ -42,6 +42,7 @@ variable "applications" {
 
     web_redirect_uris           = optional(list(string), [])
     public_client_redirect_uris = optional(list(string), [])
+    spa_redirect_uris           = optional(list(string), [])
 
     # Permissions THIS app needs on another resource app. INTERNAL (greenfield-safe): resource_app_key
     # names another entry, resolved to its computed client_id + pinned scope/role ids by value. EXTERNAL:

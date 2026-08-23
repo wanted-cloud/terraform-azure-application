@@ -1,18 +1,33 @@
 /*
  * # terraform-azure-application
  *
- * Declarative Entra (Azure AD) application registrations + their service principals, for ONE tenant
- * (the injected `azuread` provider). Models the full shape an OUTLAYS app needs: an exposed API
- * (identifier URI + delegated scopes + service app-roles), confidential web / public clients with
- * redirect URIs and required-resource-access, secret-less federated M2M credentials, minted client
- * secrets (as outputs), and the M2M app-role assignments + delegated admin-consents between apps.
+ * Declarative **Entra ID (Azure AD) application registrations** and their service principals for a
+ * single tenant — the identity half of an application (the managed-identity half lives in
+ * `terraform-azure-managed-identity`). One `applications` list drives fully-modelled app registrations
+ * so an estate's login / API / M2M relationships become reproducible Terraform — disaster-recovery
+ * friendly, and importable from a live directory to an empty plan.
  *
- * DELIBERATE deviation from the module template's single `this` resource: application registrations
- * are split into RESOURCE apps (expose an API — e.g. ledger) and CLIENT apps (portals / public
- * clients). A client's `required_resource_access` must reference a resource app's COMPUTED client_id;
- * instances of one `for_each` resource cannot reference each other, so a single-apply greenfield
- * create requires two resource nodes. Backported (imported) apps use literal ids and don't need this,
- * but the split serves both cases uniformly.
+ * ## Features
+ *
+ * - **Resource & client apps** — exposed APIs (identifier URIs, delegated OAuth2 scopes, service
+ *   app-roles) and confidential-web / public / SPA clients, all modelled from the same list.
+ * - **N-tenant** — the module is provider-agnostic; instantiate it once per tenant with a distinct
+ *   `azuread` provider alias (Terraform cannot `for_each` over providers).
+ * - **Secret-less M2M** — federated identity credentials bind workloads (e.g. AKS pod service
+ *   accounts) with no client secret; confidential portals get a minted secret returned as a
+ *   **sensitive output** for the caller to vault (the module never writes Key Vault itself).
+ * - **Grants** — M2M app-role assignments and delegated admin-consents between the modelled apps.
+ * - **Import-friendly** — models the attributes real apps carry (`requested_access_token_version`,
+ *   `group_membership_claims`, `optional_claims`, scope user-consent) so `terraform import` converges
+ *   to an empty plan. Pin scope / app-role UUIDs for byte-identical DR re-creation.
+ *
+ * ## Resource split (by design)
+ *
+ * App registrations are split into RESOURCE apps (expose an API — e.g. a ledger) and CLIENT apps
+ * (portals / public clients). A client's `required_resource_access` must reference a resource app's
+ * COMPUTED `client_id`; instances of one `for_each` resource cannot reference each other, so a
+ * single-apply greenfield create requires two resource nodes. Imported apps use literal ids and don't
+ * need this, but the split serves both cases uniformly.
  */
 
 locals {

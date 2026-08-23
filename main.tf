@@ -1,9 +1,142 @@
 /*
- * # wanted-cloud/terraform-module-template
- * 
- * This repository represents a template for a Terraform building block module as we think it should be done, so it's for sure opinionated but in our eyes simple and powerful. Feel free to use or contribute.
+ * # terraform-azure-application
+ *
+ * Declarative Entra (Azure AD) application registrations + their service principals, for ONE tenant
+ * (the injected `azuread` provider). Models the full shape an OUTLAYS app needs: an exposed API
+ * (identifier URI + delegated scopes + service app-roles), confidential web / public clients with
+ * redirect URIs and required-resource-access, secret-less federated M2M credentials, minted client
+ * secrets (as outputs), and the M2M app-role assignments + delegated admin-consents between apps.
+ *
+ * DELIBERATE deviation from the module template's single `this` resource: application registrations
+ * are split into RESOURCE apps (expose an API — e.g. ledger) and CLIENT apps (portals / public
+ * clients). A client's `required_resource_access` must reference a resource app's COMPUTED client_id;
+ * instances of one `for_each` resource cannot reference each other, so a single-apply greenfield
+ * create requires two resource nodes. Backported (imported) apps use literal ids and don't need this,
+ * but the split serves both cases uniformly.
  */
 
-/*
- * Here is perfect place for you main resource which should be created by this module. Use "this" as name for the main resource and its dependencies.
- */
+locals {
+  apps = { for a in var.applications : a.key => a }
+
+  resource_apps = { for k, a in local.apps : k => a if length(a.oauth2_permission_scopes) > 0 || length(a.app_roles) > 0 }
+  client_apps   = { for k, a in local.apps : k => a if length(a.web_redirect_uris) > 0 || length(a.public_client_redirect_uris) > 0 }
+
+  # Pinned scope/app-role ids by "appKey:value" (pure vars → no resource dependency, no cycle).
+  scope_id_by_app_value   = merge([for k, a in local.apps : { for s in a.oauth2_permission_scopes : "${k}:${s.value}" => s.id }]...)
+  approle_id_by_app_value = merge([for k, a in local.apps : { for r in a.app_roles : "${k}:${r.value}" => r.id }]...)
+
+  all_object_ids = merge(
+    { for k, a in azuread_application.resource_app : k => a.object_id },
+    { for k, a in azuread_application.client_app : k => a.object_id },
+  )
+  all_client_ids = merge(
+    { for k, a in azuread_application.resource_app : k => a.client_id },
+    { for k, a in azuread_application.client_app : k => a.client_id },
+  )
+  # The application resource `id` ("/applications/<objectId>") that credentials attach to.
+  all_app_ids = merge(
+    { for k, a in azuread_application.resource_app : k => a.id },
+    { for k, a in azuread_application.client_app : k => a.id },
+  )
+}
+
+# ── RESOURCE apps (expose an API: identifier URI + delegated scopes + service app-roles) ──────
+resource "azuread_application" "resource_app" {
+  for_each = local.resource_apps
+
+  display_name     = each.value.display_name
+  sign_in_audience = each.value.sign_in_audience
+  identifier_uris  = each.value.identifier_uris
+
+  dynamic "api" {
+    for_each = length(each.value.oauth2_permission_scopes) > 0 ? [1] : []
+    content {
+      dynamic "oauth2_permission_scope" {
+        for_each = { for s in each.value.oauth2_permission_scopes : s.value => s }
+        content {
+          id                         = oauth2_permission_scope.value.id
+          value                      = oauth2_permission_scope.value.value
+          type                       = oauth2_permission_scope.value.type
+          admin_consent_display_name = oauth2_permission_scope.value.admin_consent_display_name
+          admin_consent_description  = oauth2_permission_scope.value.admin_consent_description
+          user_consent_display_name  = oauth2_permission_scope.value.user_consent_display_name
+          user_consent_description   = oauth2_permission_scope.value.user_consent_description
+          enabled                    = true
+        }
+      }
+    }
+  }
+
+  dynamic "app_role" {
+    for_each = { for r in each.value.app_roles : r.value => r }
+    content {
+      id                   = app_role.value.id
+      value                = app_role.value.value
+      display_name         = app_role.value.display_name
+      description          = app_role.value.description
+      allowed_member_types = app_role.value.allowed_member_types
+      enabled              = true
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [owners] # portal-side owner edits must not thrash a live app
+  }
+}
+
+# ── CLIENT apps (portals: web redirect + required_resource_access; MCP: public_client) ────────
+resource "azuread_application" "client_app" {
+  for_each = local.client_apps
+
+  display_name     = each.value.display_name
+  sign_in_audience = each.value.sign_in_audience
+
+  dynamic "web" {
+    for_each = length(each.value.web_redirect_uris) > 0 ? [1] : []
+    content {
+      redirect_uris = each.value.web_redirect_uris
+    }
+  }
+
+  dynamic "public_client" {
+    for_each = length(each.value.public_client_redirect_uris) > 0 ? [1] : []
+    content {
+      redirect_uris = each.value.public_client_redirect_uris
+    }
+  }
+
+  dynamic "required_resource_access" {
+    for_each = {
+      for rra in each.value.required_resource_access :
+      coalesce(rra.resource_app_key, rra.resource_app_id) => rra
+    }
+    content {
+      resource_app_id = required_resource_access.value.resource_app_key != null ? azuread_application.resource_app[required_resource_access.value.resource_app_key].client_id : required_resource_access.value.resource_app_id
+      dynamic "resource_access" {
+        for_each = concat(
+          [for v in required_resource_access.value.scope_values : { id = local.scope_id_by_app_value["${required_resource_access.value.resource_app_key}:${v}"], type = "Scope" }],
+          [for v in required_resource_access.value.role_values : { id = local.approle_id_by_app_value["${required_resource_access.value.resource_app_key}:${v}"], type = "Role" }],
+          required_resource_access.value.access,
+        )
+        content {
+          id   = resource_access.value.id
+          type = resource_access.value.type
+        }
+      }
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [owners]
+  }
+}
+
+# ── One service principal per app (union of resource + client apps) ───────────────────────────
+resource "azuread_service_principal" "this" {
+  for_each  = local.apps
+  client_id = local.all_client_ids[each.key]
+
+  lifecycle {
+    ignore_changes = [tags]
+  }
+}

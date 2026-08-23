@@ -79,6 +79,23 @@ resource "azuread_application" "resource_app" {
     }
   }
 
+  # A resource app can ALSO consume other APIs (e.g. ledger → Microsoft Graph User.Read). Only the
+  # EXTERNAL/literal form (resource_app_id + raw access) is supported here — a resource app cannot use
+  # resource_app_key (that would self-reference azuread_application.resource_app → a for_each cycle).
+  dynamic "required_resource_access" {
+    for_each = { for rra in each.value.required_resource_access : rra.resource_app_id => rra if rra.resource_app_id != null }
+    content {
+      resource_app_id = required_resource_access.value.resource_app_id
+      dynamic "resource_access" {
+        for_each = required_resource_access.value.access
+        content {
+          id   = resource_access.value.id
+          type = resource_access.value.type
+        }
+      }
+    }
+  }
+
   lifecycle {
     ignore_changes = [owners] # portal-side owner edits must not thrash a live app
   }

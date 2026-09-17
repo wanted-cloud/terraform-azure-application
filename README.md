@@ -61,6 +61,25 @@ Type: `string`
 
 The following input variables are optional (have default values):
 
+### <a name="input_app_role_assignment_required"></a> [app\_role\_assignment\_required](#input\_app\_role\_assignment\_required)
+
+Description: Require an explicit user/group assignment on the enterprise application before  
+anyone can sign in.
+
+Off by default, which is Entra's default and what an API or a public-facing client  
+wants. Turn it ON for an INTERNAL application, where the set of people who may use  
+it is smaller than the set of people in the tenant: without it, a tenant member who  
+learns the URL authenticates successfully and is refused later by the application's  
+own checks — so every employee can reach the login and the app is the only thing  
+saying no.
+
+With it on, the enterprise-app assignment IS the onboarding step, and it is visible  
+and revocable in one place that is not application state.
+
+Type: `bool`
+
+Default: `false`
+
 ### <a name="input_app_roles"></a> [app\_roles](#input\_app\_roles)
 
 Description: App-roles this app exposes (e.g. ledger:geoip.resolve). IDs should be PINNED.

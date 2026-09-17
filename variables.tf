@@ -130,3 +130,22 @@ variable "secret_rotation" {
   type        = string
   default     = "rev1"
 }
+
+variable "app_role_assignment_required" {
+  description = <<-EOT
+    Require an explicit user/group assignment on the enterprise application before
+    anyone can sign in.
+
+    Off by default, which is Entra's default and what an API or a public-facing client
+    wants. Turn it ON for an INTERNAL application, where the set of people who may use
+    it is smaller than the set of people in the tenant: without it, a tenant member who
+    learns the URL authenticates successfully and is refused later by the application's
+    own checks — so every employee can reach the login and the app is the only thing
+    saying no.
+
+    With it on, the enterprise-app assignment IS the onboarding step, and it is visible
+    and revocable in one place that is not application state.
+  EOT
+  type        = bool
+  default     = false
+}

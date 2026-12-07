@@ -39,13 +39,13 @@ The following requirements are needed by this module:
 
 - <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) (>= 1.5)
 
-- <a name="requirement_azuread"></a> [azuread](#requirement\_azuread) (>= 3.0)
+- <a name="requirement_azuread"></a> [azuread](#requirement\_azuread) (3.9.0)
 
 ## Providers
 
 The following providers are used by this module:
 
-- <a name="provider_azuread"></a> [azuread](#provider\_azuread) (>= 3.0)
+- <a name="provider_azuread"></a> [azuread](#provider\_azuread) (3.9.0)
 
 ## Required Inputs
 
@@ -305,10 +305,10 @@ Description: The service-principal object id (principal/resource for app-role as
 
 The following resources are used by this module:
 
-- [azuread_application.this](https://registry.terraform.io/providers/hashicorp/azuread/latest/docs/resources/application) (resource)
-- [azuread_application_federated_identity_credential.this](https://registry.terraform.io/providers/hashicorp/azuread/latest/docs/resources/application_federated_identity_credential) (resource)
-- [azuread_application_password.this](https://registry.terraform.io/providers/hashicorp/azuread/latest/docs/resources/application_password) (resource)
-- [azuread_service_principal.this](https://registry.terraform.io/providers/hashicorp/azuread/latest/docs/resources/service_principal) (resource)
+- [azuread_application.this](https://registry.terraform.io/providers/hashicorp/azuread/3.9.0/docs/resources/application) (resource)
+- [azuread_application_federated_identity_credential.this](https://registry.terraform.io/providers/hashicorp/azuread/3.9.0/docs/resources/application_federated_identity_credential) (resource)
+- [azuread_application_password.this](https://registry.terraform.io/providers/hashicorp/azuread/3.9.0/docs/resources/application_password) (resource)
+- [azuread_service_principal.this](https://registry.terraform.io/providers/hashicorp/azuread/3.9.0/docs/resources/service_principal) (resource)
 
 ## Usage
 
